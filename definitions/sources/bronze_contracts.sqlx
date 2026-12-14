@@ -1,0 +1,7 @@
+
+config {
+  type: "declaration",
+  database: "cloudflow-technologies",
+  schema: "bronze",
+  name: "contracts"
+}
