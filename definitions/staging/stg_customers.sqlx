@@ -1,0 +1,49 @@
+
+config {
+  type: "table",
+  schema: "saas_revenue_silver",
+  name: "stg_customers",
+  description: "Cleaned and deduplicated customer records from the Bronze layer."
+}
+
+WITH source AS (
+
+    SELECT *
+    FROM ${ref("bronze", "customers")}
+
+),
+
+cleaned AS (
+
+    SELECT
+        TRIM(customer_id) AS customer_id,
+        TRIM(customer_name) AS customer_name,
+        INITCAP(TRIM(industry)) AS industry,
+        INITCAP(TRIM(customer_segment)) AS customer_segment,
+        UPPER(TRIM(country)) AS country,
+        SAFE_CAST(customer_created_date AS DATE) AS customer_created_date,
+        INITCAP(TRIM(acquisition_channel)) AS acquisition_channel,
+
+        _ingestion_batch_id,
+        _ingested_at_utc,
+        _source_file
+
+    FROM source
+    WHERE customer_id IS NOT NULL
+      AND TRIM(customer_id) != ''
+
+),
+
+deduplicated AS (
+
+    SELECT *
+    FROM cleaned
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY customer_id
+        ORDER BY _ingested_at_utc DESC
+    ) = 1
+
+)
+
+SELECT *
+FROM deduplicated
